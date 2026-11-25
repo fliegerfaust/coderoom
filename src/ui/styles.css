@@ -242,6 +242,10 @@ input, textarea { font: inherit; color: inherit; }
 .lessonrow:hover { background: var(--ground); }
 .lessonrow.on { background: var(--ink); color: color-mix(in srgb, var(--paper) 78%, transparent); }
 .lessonrow.on b { color: var(--lime); }
+.lessonrow.withmeta { grid-template-columns: 96px minmax(0, 1fr) auto; }
+.lessonrow small { font-size: 12px; font-weight: 700; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lessonrow.on small { color: color-mix(in srgb, var(--paper) 62%, transparent); }
+.lessonhint { margin: 0 8px 6px; font-size: 13px; line-height: 1.45; color: var(--ink-3); max-width: 52ch; }
 .danger-zone { margin-top: 6px; border-top: 1px solid var(--line); padding: 12px 8px 4px; display: flex; gap: 14px; align-items: center; justify-content: space-between; }
 .danger-zone div { display: grid; gap: 2px; min-width: 0; }
 .danger-zone b { font-size: 14px; font-weight: 800; }
