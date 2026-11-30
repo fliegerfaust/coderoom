@@ -81,8 +81,8 @@ export class RoomView {
     r.onRun((run) => this.renderRun(run));
     r.runner.onState(() => this.renderButtons());
     r.onMeta(() => { this.editor.setCompletion(this.completionOn()); if (this.lessonMenu === 'menu') this.renderLessonNav(); void this.syncFromMeta(); });
-    r.doc.getMap('ran').observe(() => this.renderTask());
-    r.opened.observe(() => { if (!r.teacher) this.renderTask(); });
+    r.doc.getMap('ran').observe(() => { this.renderTask(); if (!r.teacher && this.lessonMenu) this.renderLessonNav(); });
+    r.opened.observe(() => { if (!r.teacher) { this.renderTask(); this.renderLessonNav(); } });
     r.issued.observe(() => this.renderTask());
     await this.syncFromMeta(true);
     // тик для «идёт 3 с»
@@ -165,11 +165,44 @@ export class RoomView {
 
   private completionOn() { return this.room.teacher || this.room.studentCompletion; }
 
+  // ── прошлые занятия у ученика (ST.3) ──
+  /** Задачи занятия, которые ученик уже видел: открытые на занятии и выданная домашка. Будущие занятия сюда не попадают. */
+  private seenIn(lessonId: string) {
+    const pre = lessonId + ':';
+    const seen = new Set<string>();
+    this.room.opened.forEach((v, k) => { if (v && k.startsWith(pre) && k !== pre + 'free') seen.add(k); });
+    const ran = this.room.doc.getMap('ran');
+    let done = 0;
+    seen.forEach((k) => { if (ran.get(k)) done++; });
+    const hw = [...this.room.issued.keys()].some((k) => k.startsWith(pre) && this.room.issued.get(k));
+    return { opened: seen.size, done, hw };
+  }
+  private studentLessons() {
+    return this.lessons.filter((l) => {
+      if (l.id === this.lesson?.id) return true;
+      const s = this.seenIn(l.id);
+      return s.opened > 0 || s.hw;
+    });
+  }
+
   // ── занятие: переключатель и «Стереть всё» (LS.4, RM.4) ──
   private renderLessonNav() {
     const nav = this.els.lessonNav;
     const title = this.lesson?.title ?? 'Свободная комната';
-    if (!this.room.teacher) { nav.innerHTML = `<span class="lesson-name">${esc(title)}</span>`; return; }
+    if (!this.room.teacher) {
+      const mine = this.studentLessons();
+      // выбирать не из чего — просто название занятия
+      if (mine.length < 2) { this.lessonMenu = ''; nav.innerHTML = `<span class="lesson-name">${esc(title)}</span>`; return; }
+      const panel = this.lessonMenu ? `<div class="lessonmenu" role="dialog" aria-label="Мои занятия">
+        <h4>Мои занятия</h4>
+        <p class="lessonhint">Занятия, которые мы уже прошли. Открой любое: там твои задачи и твой код. Экран переключится и у преподавателя.</p>
+        <div class="lessonlist">${mine.map((l) => { const s = this.seenIn(l.id); return `<button class="lessonrow withmeta ${l.id === this.lesson?.id ? 'on' : ''}" data-lesson="${esc(l.id)}">
+          <b>${esc(l.short)}</b><span>${esc(l.title.replace(/^Занятие \d+\s*·\s*/, ''))}</span><small title="Запускал ${s.done} из ${s.opened} открытых задач">${s.opened ? `запускал ${s.done} из ${s.opened}` : 'домашка'}</small></button>`; }).join('')}</div>
+      </div>` : '';
+      nav.innerHTML = `<button class="btn ghost lessonbtn" data-act="lessons" aria-expanded="${!!this.lessonMenu}" aria-haspopup="dialog" title="Открыть прошлое занятие">
+        <span class="lesson-name">${esc(title)}</span>${ic.down}</button>${panel}`;
+      return;
+    }
     let panel = '';
     if (this.lessonMenu === 'menu') {
       panel = `<div class="lessonmenu" role="dialog" aria-label="Занятие">
@@ -199,7 +232,10 @@ export class RoomView {
     if (!item) return;
     this.lesson = await this.loadLesson(item);
     this.flat = this.lesson.groups.flatMap((g) => g.tasks);
-    this.open(this.flat[0] ?? FREE_TASK);
+    // ученик попадает только в то, что уже видел: первую открытую задачу или выданную домашку, вперёд не заглядывает
+    const first = this.room.teacher ? this.flat[0]
+      : this.flat.find((t) => this.room.opened.get(this.key(t)) || this.isIssued(this.groupOf(t)));
+    this.open(first ?? FREE_TASK);
     this.renderLessonNav();
   }
 
