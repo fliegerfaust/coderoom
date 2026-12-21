@@ -343,3 +343,59 @@ test('файл задачи не скачался — понятная ошиб�
   await expect(t.locator('.err .h')).toContainText('не скачался');
   await expect(t.locator('.status')).toContainText('Ошибка');
 });
+
+test('Черепаха: переключатель светлого/тёмного фона без сдвига и структурированный алгоритм №6', async ({ context }) => {
+  const t = await context.newPage();
+  await t.goto('./?db=local');
+  await t.getByLabel('Твоё имя в комнате').fill('Денис');
+  await t.getByRole('button', { name: 'Создать комнату' }).click();
+  await t.getByRole('button', { name: 'Готово' }).click();
+
+  // Открываем Занятие 06 → №6 · Н2 (пересечение двух прямоугольников)
+  await t.locator('.lessonbtn').click();
+  await t.locator('[data-lesson="06"]').click();
+  await t.getByRole('button', { name: 'Все стопки' }).click();
+  await t.locator('.tasklist [data-task="c-e6-n2"]').click();
+  await expect(t.locator('.badge')).toHaveText('№6 · Н2');
+
+  // Проверяем структурированный блок алгоритма и подпись спойлера intro
+  const pre = t.locator('.card .st pre');
+  await expect(pre).toBeVisible();
+  const algoText = (await pre.textContent()) ?? '';
+  expect(algoText).toContain('Повтори 2 [');
+  expect(algoText).toContain('\n    Вперёд 10\n');
+  expect(algoText).toContain('Поднять хвост');
+  const overflow = await pre.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(t.locator('.disclose')).toHaveText('Описание исполнителя Черепаха');
+
+  // Рисуем квадрат с точками (dot) и проверяем переключение фона без сдвигов
+  await t.locator('.cm-content').click();
+  await t.keyboard.press('ControlOrMeta+a');
+  await t.keyboard.type('from turtle import *\ntracer(0)\nlt(90)\nfor i in range(4):\nfd(40)\nrt(90)\nup()\ngoto(20, 20)\ndot(4)\n');
+  await t.keyboard.press('ControlOrMeta+Enter');
+  await expect(t.locator('.turtle figcaption')).toContainText('1 точка', { timeout: 60_000 });
+  await expect(t.locator('.turtle')).toHaveAttribute('data-canvas', 'light');
+  await expect(t.locator('.tt-svg circle').first()).toHaveAttribute('fill', '#141414');
+
+  const boxBefore = await t.locator('.tt-box').boundingBox();
+  const capBefore = await t.locator('.turtle figcaption').boundingBox();
+  await t.locator('.turtle [data-tt-bg="dark"]').click();
+  await expect(t.locator('.turtle')).toHaveAttribute('data-canvas', 'dark');
+  await expect(t.locator('.tt-svg circle').first()).toHaveAttribute('fill', '#F3F1EE');
+  await expect(t.locator('.tt-svg path').nth(1)).toHaveAttribute('stroke', '#F3F1EE');
+  const boxAfter = await t.locator('.tt-box').boundingBox();
+  const capAfter = await t.locator('.turtle figcaption').boundingBox();
+  expect(boxAfter).toEqual(boxBefore);
+  expect(capAfter).toEqual(capBefore);
+
+  // Во весь экран открывается в тёмном режиме; переключение там синхронизируется и сохраняется
+  await t.getByRole('button', { name: 'Во весь экран' }).click();
+  await expect(t.locator('.tt-full-box')).toHaveAttribute('data-canvas', 'dark');
+  await t.locator('.tt-full [data-tt-bg="light"]').click();
+  await expect(t.locator('.tt-full-box')).toHaveAttribute('data-canvas', 'light');
+  await expect(t.locator('.tt-full .tt-svg circle').first()).toHaveAttribute('fill', '#141414');
+  await t.keyboard.press('Escape');
+  await expect(t.locator('.turtle')).toHaveAttribute('data-canvas', 'light');
+  expect(await t.evaluate(() => localStorage.getItem('coderoom-turtle-bg'))).toBe('light');
+});

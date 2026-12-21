@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { loadPyodide } from 'pyodide';
 import { TURTLE_PY } from '../src/python/turtle_py';
+import { turtleSvg, turtleFigure } from '../src/ui/turtle-view';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let py: any;
@@ -52,5 +53,47 @@ print(t.pos(), t.heading())`);
     run('import turtle\nturtle.fd(50)');
     const d = run('x = 1');
     expect(d.segs).toHaveLength(0);
+  });
+});
+
+describe('turtleSvg: светлый и тёмный фон холста (PY.11)', () => {
+  const sample = {
+    segs: [[0, 0, 10, 0, 0, 1], [10, 0, 10, 10, 1, 1], [0, 0, 0, 10, 2, 1]] as [number, number, number, number, number, number][],
+    dots: [[0, 0, 4, 0], [5, 5, 4, 1], [10, 10, 4, 2]] as [number, number, number, number][],
+    fills: [],
+    colors: ['#141414', 'black', 'red'],
+    cut: false,
+    turtle: [0, 0, 0, true] as [number, number, number, boolean],
+  };
+
+  it('на светлом фоне стандартный цвет #141414 остаётся #141414', () => {
+    const svg = turtleSvg(sample, 560, undefined, 'light');
+    expect(svg).toContain('stroke="#141414"');
+    expect(svg).toContain('fill="#141414"');
+    expect(svg).toContain('stroke="red"');
+  });
+
+  it('на тёмном фоне #141414 и black заменяются на #F3F1EE, явные цвета сохраняются', () => {
+    const svg = turtleSvg(sample, 560, undefined, 'dark');
+    expect(svg).toContain('stroke="#F3F1EE"');
+    expect(svg).toContain('fill="#F3F1EE"');
+    expect(svg).not.toContain('stroke="#141414"');
+    expect(svg).not.toContain('stroke="black"');
+    expect(svg).toContain('stroke="red"');
+    expect(svg).toContain('fill="red"');
+  });
+
+  it('turtleFigure выставляет data-canvas и кнопки Светлый / Тёмный', () => {
+    const light = turtleFigure(sample, 'light');
+    expect(light).toContain('data-canvas="light"');
+    expect(light).toContain('data-tt-bg="light" aria-pressed="true"');
+    expect(light).toContain('data-tt-bg="dark" aria-pressed="false"');
+    expect(light).toContain('>Светлый</button>');
+    expect(light).toContain('>Тёмный</button>');
+
+    const dark = turtleFigure(sample, 'dark');
+    expect(dark).toContain('data-canvas="dark"');
+    expect(dark).toContain('data-tt-bg="dark" aria-pressed="true"');
+    expect(dark).toContain('fill="#F3F1EE"');
   });
 });

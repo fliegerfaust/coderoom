@@ -15,11 +15,37 @@ function bounds(d: TurtleDraw): Box {
   return { x: x0 - pad, y: y0 - pad, w: w + 2 * pad, h: hh + 2 * pad };
 }
 
+export type TurtleBg = 'light' | 'dark';
+
+const BG_KEY = 'coderoom-turtle-bg';
+const DARK_DEFAULT_COLORS = new Set(['#141414', '#000', '#000000', 'black']);
+
+export function readTurtleBg(): TurtleBg {
+  try { return localStorage.getItem(BG_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+}
+
+export function saveTurtleBg(bg: TurtleBg): void {
+  try { localStorage.setItem(BG_KEY, bg); } catch { /* */ }
+}
+
+function resolveColor(raw: string | undefined, bg: TurtleBg): string {
+  const c = (raw ?? '#141414').trim();
+  if (bg === 'dark' && DARK_DEFAULT_COLORS.has(c.toLowerCase())) return '#F3F1EE';
+  return c;
+}
+
+function bgSwitch(bg: TurtleBg): string {
+  return `<div class="tt-bg-seg" role="group" aria-label="Фон рисунка Черепахи">` +
+    `<button type="button" class="tt-bg-btn${bg === 'light' ? ' on' : ''}" data-tt-bg="light" aria-pressed="${bg === 'light'}">Светлый</button>` +
+    `<button type="button" class="tt-bg-btn${bg === 'dark' ? ' on' : ''}" data-tt-bg="dark" aria-pressed="${bg === 'dark'}">Тёмный</button>` +
+    `</div>`;
+}
+
 /** SVG рисунка; px — ширина, под которую считаются размеры точек */
-export function turtleSvg(d: TurtleDraw, px = 560, view?: Box): string {
+export function turtleSvg(d: TurtleDraw, px = 560, view?: Box, bg: TurtleBg = 'light'): string {
   const b = view ?? bounds(d);
   const u = b.w / px; // единиц мира на пиксель
-  const col = (i: number) => esc(d.colors?.[i] ?? '#141414');
+  const col = (i: number) => esc(resolveColor(d.colors?.[i], bg));
   const fills = (d.fills ?? []).map(([pts, c]) =>
     `<polygon points="${(pts ?? []).map((p) => `${p[0]},${-p[1]}`).join(' ')}" fill="${col(c)}" fill-opacity=".18" stroke="none"/>`).join('');
   // отрезки одного цвета и толщины — одним path
@@ -42,24 +68,26 @@ export function turtleSvg(d: TurtleDraw, px = 560, view?: Box): string {
   return `<svg class="tt-svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Рисунок Черепахи">${axes}${fills}${lines}${dots}${turtle}</svg>`;
 }
 
-export function turtleFigure(d: TurtleDraw): string {
+export function turtleFigure(d: TurtleDraw, bg: TurtleBg = readTurtleBg()): string {
   const n = (d.segs?.length ?? 0), m = (d.dots?.length ?? 0);
-  return `<figure class="turtle"><div class="tt-box">${turtleSvg(d)}</div>
+  return `<figure class="turtle" data-canvas="${bg}"><div class="tt-box">${turtleSvg(d, 560, undefined, bg)}</div>
     <figcaption><span>Черепаха: ${n} ${plural(n, 'отрезок', 'отрезка', 'отрезков')}${m ? `, ${m} ${plural(m, 'точка', 'точки', 'точек')}` : ''}${d.cut ? ' · показаны первые 40 000' : ''}</span>
-    <button class="btn ghost" type="button" data-act="turtle-full">Во весь экран</button></figcaption></figure>`;
+    <div class="tt-actions">${bgSwitch(bg)}<button class="btn ghost" type="button" data-act="turtle-full">Во весь экран</button></div></figcaption></figure>`;
 }
 
 /** Во весь экран: колесо — масштаб к курсору, перетаскивание — сдвиг, Esc — закрыть */
-export function openTurtleFull(d: TurtleDraw) {
+export function openTurtleFull(d: TurtleDraw, opts?: { bg?: TurtleBg; onBgChange?: (bg: TurtleBg) => void }) {
   const base = bounds(d);
   let v: Box = { ...base };
+  let bg: TurtleBg = opts?.bg ?? readTurtleBg();
   const el = h(`<div class="tt-full" role="dialog" aria-label="Рисунок Черепахи во весь экран">
     <div class="tt-full-bar"><b>Рисунок Черепахи</b><span>Колесо — масштаб, перетаскивание — сдвиг</span><span class="sp"></span>
+      ${bgSwitch(bg)}
       <button class="btn" type="button" data-z="in">Крупнее</button><button class="btn" type="button" data-z="out">Мельче</button>
       <button class="btn" type="button" data-z="fit">Целиком</button><button class="btn" type="button" data-z="close">Закрыть</button></div>
-    <div class="tt-full-box"></div></div>`);
+    <div class="tt-full-box" data-canvas="${bg}"></div></div>`);
   const box = el.querySelector<HTMLElement>('.tt-full-box')!;
-  const draw = () => { box.innerHTML = turtleSvg(d, box.clientWidth || 1200, v); };
+  const draw = () => { box.innerHTML = turtleSvg(d, box.clientWidth || 1200, v, bg); };
   const zoom = (k: number, cx = 0.5, cy = 0.5) => {
     const nw = v.w * k, nh = v.h * k;
     v = { x: v.x + (v.w - nw) * cx, y: v.y + (v.h - nh) * cy, w: nw, h: nh };
@@ -83,7 +111,25 @@ export function openTurtleFull(d: TurtleDraw) {
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', onKey);
   el.addEventListener('click', (e) => {
-    const z = (e.target as HTMLElement).closest<HTMLElement>('[data-z]')?.dataset.z;
+    const target = e.target as HTMLElement;
+    const bgBtn = target.closest<HTMLElement>('[data-tt-bg]');
+    if (bgBtn) {
+      const next = bgBtn.dataset.ttBg === 'dark' ? 'dark' : 'light';
+      if (next !== bg) {
+        bg = next;
+        saveTurtleBg(bg);
+        box.dataset.canvas = bg;
+        el.querySelectorAll<HTMLButtonElement>('[data-tt-bg]').forEach((b) => {
+          const on = b.dataset.ttBg === bg;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        draw();
+        opts?.onBgChange?.(bg);
+      }
+      return;
+    }
+    const z = target.closest<HTMLElement>('[data-z]')?.dataset.z;
     if (z === 'in') zoom(1 / 1.5); else if (z === 'out') zoom(1.5); else if (z === 'fit') { v = { ...base }; draw(); } else if (z === 'close') close();
   });
   document.body.append(el);

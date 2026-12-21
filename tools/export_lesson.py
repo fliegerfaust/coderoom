@@ -60,8 +60,11 @@ def ege_task(t, prefix, head, img_src, img_dst, files_src, id_ege=None):
     «занятие:id задачи», поэтому id после выпуска не меняем никогда (перенумерация №10 → №13, 15.11.2026)."""
     st = t["st"]
     intro = None
-    if head and st.startswith(head):
-        intro, st = head.strip(), st[len(head):].strip()
+    heads = [head] if isinstance(head, str) else list(head or [])
+    for h in heads:
+        if h and st.startswith(h):
+            intro, st = h.strip(), st[len(h):].strip()
+            break
     task = {"id": "%s-e%s-%s" % (prefix, id_ege or t["ege"], t["ref"]), "label": "№%s · %s" % (t["ege"], ref_label(t["ref"])),
             "kind": "ege", "ege": str(t["ege"]), "topic": t["topic"], "level": t["lvl"], "statement": st,
             "starter": EGE_STARTER.format(ege=t["ege"])}
