@@ -274,7 +274,7 @@ export class RoomView {
           <div class="st">${renderStatement(t.statement)}</div>
           ${t.image ? `<img class="timg" src="${esc(t.image.startsWith('lessons/') ? t.image : 'lessons/' + t.image)}" alt="Рисунок к задаче">` : ''}
           ${t.files?.length ? `<div class="files">${t.files.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${ic.file} ${esc(f.name)}</a>`).join('')}</div>` : ''}
-          ${t.intro ? `<div><button class="disclose" data-act="intro" aria-expanded="false">${ic.down}Что такое маска и адрес сети</button><p class="intro-t" hidden>${esc(t.intro)}</p></div>` : ''}
+          ${t.intro ? `<div><button class="disclose" data-act="intro" aria-expanded="false">${ic.down}${esc(introLabel(t))}</button><div class="intro-t" hidden>${renderStatement(t.intro)}</div></div>` : ''}
         </div>
         <div class="cardfoot">
           <button class="btn" data-task="${prev?.id ?? ''}" ${prev ? '' : 'disabled'}>${ic.left}<span>${prev ? esc(prev.label) : this.room.teacher ? 'Начало' : 'Назад'}</span></button>
@@ -405,3 +405,9 @@ export class RoomView {
 
 function short(t: LessonTask) { return t.label.replace(/^.*·\s*/, ''); }
 function inlineCode(s: string) { return s.replace(/`([^`]+)`/g, '<code>$1</code>'); }
+function introLabel(t: LessonTask) {
+  if (t.ege === '6') return 'Описание исполнителя Черепаха';
+  if (t.ege === '12') return 'Как работает Машина Тьюринга';
+  if (t.ege === '13') return 'Что такое маска и адрес сети';
+  return 'Справка по условию';
+}

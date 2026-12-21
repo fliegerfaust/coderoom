@@ -90,6 +90,8 @@ input, textarea { font: inherit; color: inherit; }
 .disclose svg { width: 14px; height: 14px; transition: transform .2s; }
 .disclose[aria-expanded="true"] svg { transform: rotate(180deg); }
 .intro-t { font-size: 15px; line-height: 1.55; color: var(--ink-2); max-width: 72ch; margin: 6px 0 0; }
+.intro-t p { margin: 0 0 .5em; }
+.intro-t p:last-child { margin-bottom: 0; }
 .files { display: flex; gap: 8px; flex-wrap: wrap; }
 .files a { font: 600 13px var(--f-code); color: var(--ink); background: var(--code-bg); padding: 4px 10px; border-radius: 6px; text-decoration: none; }
 
