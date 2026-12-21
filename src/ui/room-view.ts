@@ -7,7 +7,7 @@ import { renderStatement } from './markdown';
 import { ic } from './icons';
 import { h, esc, toast } from './dom';
 import { sharePanel } from './entry-view';
-import { turtleFigure, openTurtleFull } from './turtle-view';
+import { turtleFigure, openTurtleFull, readTurtleBg, saveTurtleBg, type TurtleBg } from './turtle-view';
 
 const FONT_KEY = 'coderoom-font';
 const readFont = () => { try { return Number(localStorage.getItem(FONT_KEY)) || 20; } catch { return 20; } };
@@ -24,6 +24,7 @@ export class RoomView {
   private lessonMenu: '' | 'menu' | 'confirm' = '';
   private boundStdin: (() => void) | null = null;
   private font = readFont();
+  private turtleBg: TurtleBg = readTurtleBg();
   private tick = 0;
 
   private inviteEl: HTMLElement | null = null;
@@ -273,7 +274,7 @@ export class RoomView {
           <div class="st">${renderStatement(t.statement)}</div>
           ${t.image ? `<img class="timg" src="${esc(t.image.startsWith('lessons/') ? t.image : 'lessons/' + t.image)}" alt="Рисунок к задаче">` : ''}
           ${t.files?.length ? `<div class="files">${t.files.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${ic.file} ${esc(f.name)}</a>`).join('')}</div>` : ''}
-          ${t.intro ? `<div><button class="disclose" data-act="intro" aria-expanded="false">${ic.down}Что такое маска и адрес сети</button><p class="intro-t" hidden>${esc(t.intro)}</p></div>` : ''}
+          ${t.intro ? `<div><button class="disclose" data-act="intro" aria-expanded="false">${ic.down}${esc(introLabel(t))}</button><div class="intro-t" hidden>${renderStatement(t.intro)}</div></div>` : ''}
         </div>
         <div class="cardfoot">
           <button class="btn" data-task="${prev?.id ?? ''}" ${prev ? '' : 'disabled'}>${ic.left}<span>${prev ? esc(prev.label) : this.room.teacher ? 'Начало' : 'Назад'}</span></button>
@@ -327,7 +328,7 @@ export class RoomView {
     st.className = `status ${mine.status}`; st.innerHTML = `<i></i>${label}`;
     const dur = mine.status === 'running' ? secs(Date.now() - mine.at) : mine.ms != null ? secs(mine.ms) : '';
     info.textContent = `Запустил ${mine.name}${dur ? ' · ' + dur : ''}`;
-    let html = mine.draw ? turtleFigure(mine.draw) : '';
+    let html = mine.draw ? turtleFigure(mine.draw, this.turtleBg) : '';
     html += mine.cut ? '<span class="cut">Начало вывода обрезано: показываю последние строки.</span>' : '';
     html += esc(mine.out || '');
     if (!mine.out && !mine.draw && mine.status === 'done') html += '<span class="empty">Программа ничего не напечатала. Чтобы увидеть результат, нужен print(…).</span>';
@@ -351,8 +352,16 @@ export class RoomView {
   }
 
   private onClick(e: MouseEvent) {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act],[data-task],[data-lesson],[data-issue]');
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act],[data-task],[data-lesson],[data-issue],[data-tt-bg]');
     if (!el || (el as HTMLButtonElement).disabled) return;
+    if (el.dataset.ttBg === 'light' || el.dataset.ttBg === 'dark') {
+      if (el.dataset.ttBg !== this.turtleBg) {
+        this.turtleBg = el.dataset.ttBg;
+        saveTurtleBg(this.turtleBg);
+        if (this.room.run) this.renderRun(this.room.run);
+      }
+      return;
+    }
     if (el.dataset.issue !== undefined) {
       const gr = this.lesson?.groups.find((x) => x.id === el.dataset.issue);
       if (gr) { const k = this.groupKey(gr); if (this.room.issued.get(k)) this.room.issued.delete(k); else this.room.issued.set(k, true); }
@@ -369,7 +378,7 @@ export class RoomView {
       case 'run': this.run(); break;
       case 'stop': this.room.stop(); break;
       case 'reset': this.room.resetTask(this.task, this.lesson?.id ?? null); this.editor.focus(); break;
-      case 'turtle-full': if (this.room.run?.draw) openTurtleFull(this.room.run.draw); break;
+      case 'turtle-full': if (this.room.run?.draw) openTurtleFull(this.room.run.draw, { bg: this.turtleBg, onBgChange: (bg) => { this.turtleBg = bg; if (this.room.run) this.renderRun(this.room.run); } }); break;
       case 'invite': if (this.inviteEl) this.closeInvite(); else this.openInvite(); e.stopPropagation(); break;
       case 'lessons': this.lessonMenu = this.lessonMenu ? '' : 'menu'; this.renderLessonNav(); e.stopPropagation(); break;
       case 'complete': this.room.setStudentCompletion((el as HTMLInputElement).checked); e.stopPropagation(); break;
@@ -396,3 +405,9 @@ export class RoomView {
 
 function short(t: LessonTask) { return t.label.replace(/^.*·\s*/, ''); }
 function inlineCode(s: string) { return s.replace(/`([^`]+)`/g, '<code>$1</code>'); }
+function introLabel(t: LessonTask) {
+  if (t.ege === '6') return 'Описание исполнителя Черепаха';
+  if (t.ege === '12') return 'Как работает Машина Тьюринга';
+  if (t.ege === '13') return 'Что такое маска и адрес сети';
+  return 'Справка по условию';
+}
