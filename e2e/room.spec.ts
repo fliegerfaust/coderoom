@@ -372,9 +372,9 @@ test('Черепаха: переключатель светлого/тёмног
   // Рисуем квадрат с точками (dot) и проверяем переключение фона без сдвигов
   await t.locator('.cm-content').click();
   await t.keyboard.press('ControlOrMeta+a');
-  await t.keyboard.type('from turtle import *\ntracer(0)\nlt(90)\nfor i in range(4):\nfd(40)\nrt(90)\nup()\ngoto(20, 20)\ndot(4)\n');
+  await t.keyboard.type('from turtle import *\ntracer(0)\nlt(90)\nfd(40)\nrt(90)\nfd(40)\nrt(90)\nfd(40)\nrt(90)\nfd(40)\nup()\ngoto(20, 20)\ndot(4)\n');
   await t.keyboard.press('ControlOrMeta+Enter');
-  await expect(t.locator('.turtle figcaption')).toContainText('1 точка', { timeout: 60_000 });
+  await expect(t.locator('.turtle figcaption')).toContainText('4 отрезка, 1 точка', { timeout: 60_000 });
   await expect(t.locator('.turtle')).toHaveAttribute('data-canvas', 'light');
   await expect(t.locator('.tt-svg circle').first()).toHaveAttribute('fill', '#141414');
 
